@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claude Load — Is now a good time?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:        #0a0b0d;
+  --surface:   #111318;
+  --border:    rgba(255,255,255,0.07);
+  --border2:   rgba(255,255,255,0.13);
+  --text:      #e8eaf0;
+  --text2:     #8892a4;
+  --text3:     #4a5568;
+  --green:     #3ecf6a;
+  --green-dim: rgba(62,207,106,0.11);
+  --amber:     #f5a623;
+  --amber-dim: rgba(245,166,35,0.11);
+  --red:       #ff4f4f;
+  --red-dim:   rgba(255,79,79,0.11);
+  --blue:      #4285f4;
+  --font:      'Oswald', sans-serif;
+  --mono:      'IBM Plex Mono', monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: var(--bg); -webkit-text-size-adjust: 100%; }
+
+body {
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+.scanlines {
+  position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.025) 2px, rgba(0,0,0,0.025) 4px);
+}
+
+.page {
+  position: relative; z-index: 1;
+  width: 100%; max-width: 1020px;
+  margin: 0 auto;
+  padding: 28px 16px 64px;
+}
+@media (min-width: 600px)  { .page { padding: 40px 28px 80px; } }
+@media (min-width: 900px)  { .page { padding: 52px 40px 96px; } }
+
+/* Header */
+header {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; flex-wrap: nowrap;
+  margin-bottom: 36px; padding-bottom: 18px;
+  border-bottom: 0.5px solid var(--border2);
+  min-width: 0;
+}
+
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 0; }
+
+.brand-dot {
+  width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0;
+  background: var(--green); box-shadow: 0 0 10px var(--green);
+  animation: pulse 2.2s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%,100% { opacity:1; box-shadow:0 0 10px var(--green); }
+  50%      { opacity:.4; box-shadow:0 0 3px var(--green); }
+}
+
+.brand-text { min-width: 0; overflow: hidden; }
+.brand-title {
+  font-size: 14px; font-weight: 600; letter-spacing: 0.08em;
+  text-transform: uppercase; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.brand-sub { font-family: var(--mono); font-size: 10px; color: var(--text3); margin-top: 2px; white-space: nowrap; }
+
+.clock-block { text-align: right; flex-shrink: 0; }
+#live-clock  { font-size: clamp(20px, 5vw, 32px); font-weight: 700; letter-spacing: 0.04em; line-height: 1; white-space: nowrap; }
+#live-tz     {
+  font-family: var(--mono); font-size: 10px; color: var(--text3);
+  margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  max-width: min(200px, 45vw); margin-left: auto;
+}
+
+/* Hero */
+.hero {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  gap: 16px; flex-wrap: wrap; margin-bottom: 28px;
+}
+.hero-left { min-width: 0; flex: 1 1 180px; }
+.hero-left h1 {
+  font-size: clamp(32px, 9vw, 60px); font-weight: 700; line-height: 1;
+  letter-spacing: 0.02em; text-transform: uppercase; word-break: break-word;
+}
+.hero-left p {
+  font-family: var(--mono); font-size: clamp(11px, 2.5vw, 13px);
+  color: var(--text2); margin-top: 10px; line-height: 1.65; max-width: 480px;
+}
+
+.status-pill {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 9px 16px; border-radius: 100px;
+  font-family: var(--mono); font-size: 12px; border: 1px solid;
+  white-space: nowrap; flex-shrink: 0; margin-top: 4px;
+}
+.status-pill .dot { width: 7px; height: 7px; border-radius: 50%; }
+.status-low      { background: var(--green-dim); border-color: rgba(62,207,106,0.28); color: var(--green); }
+.status-moderate { background: var(--amber-dim); border-color: rgba(245,166,35,0.28); color: var(--amber); }
+.status-peak     { background: var(--red-dim);   border-color: rgba(255,79,79,0.28);  color: var(--red); }
+
+/* Metrics */
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: 10px; margin-bottom: 32px;
+}
+@media (min-width: 600px) { .metrics { grid-template-columns: repeat(4, minmax(0,1fr)); } }
+
+.metric {
+  background: var(--surface); border: 0.5px solid var(--border);
+  border-radius: 8px; padding: 14px 12px; min-width: 0; overflow: hidden;
+}
+.metric-label {
+  font-family: var(--mono); font-size: 9px; color: var(--text3);
+  letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 7px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.metric-value {
+  font-size: clamp(22px, 5vw, 30px); font-weight: 700; line-height: 1;
+  margin-bottom: 5px; letter-spacing: 0.02em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.metric-note {
+  font-family: var(--mono); font-size: 10px; color: var(--text3);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* Sections */
+section { margin-bottom: 32px; }
+
+.section-head {
+  font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em;
+  text-transform: uppercase; color: var(--text3); margin-bottom: 12px;
+  display: flex; align-items: center; gap: 10px; overflow: hidden;
+}
+.section-head::after { content:''; flex:1; height:0.5px; background:var(--border); min-width:10px; }
+
+/* Chart */
+.chart-container {
+  background: var(--surface); border: 0.5px solid var(--border);
+  border-radius: 10px; padding: 14px;
+}
+@media (min-width: 600px) { .chart-container { padding: 20px; } }
+
+.chart-legend {
+  display: flex; gap: 14px; flex-wrap: wrap;
+  margin-bottom: 12px; font-family: var(--mono); font-size: 10px; color: var(--text3);
+}
+.legend-item { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+.legend-swatch { width: 9px; height: 9px; border-radius: 2px; flex-shrink: 0; }
+
+#chart-wrap { position: relative; width: 100%; height: 180px; }
+@media (min-width: 600px) { #chart-wrap { height: 220px; } }
+
+/* Windows */
+.windows { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; }
+@media (max-width: 460px) { .windows { grid-template-columns: 1fr; } }
+
+.window-card {
+  background: var(--surface); border: 0.5px solid var(--border);
+  border-radius: 10px; padding: 14px 12px; min-width: 0; overflow: hidden;
+}
+.window-card.best     { border-color: rgba(62,207,106,0.3); }
+.window-card.moderate { border-color: rgba(245,166,35,0.22); }
+.window-card.avoid    { border-color: rgba(255,79,79,0.22); }
+
+.wc-badge {
+  display: inline-block; font-family: var(--mono); font-size: 9px; font-weight: 500;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  padding: 3px 7px; border-radius: 4px; margin-bottom: 9px;
+}
+.wc-badge.best     { background: var(--green-dim); color: var(--green); }
+.wc-badge.moderate { background: var(--amber-dim); color: var(--amber); }
+.wc-badge.avoid    { background: var(--red-dim);   color: var(--red); }
+
+.wc-time {
+  font-size: clamp(15px, 3.5vw, 20px); font-weight: 600; letter-spacing: 0.03em;
+  margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.wc-time.best     { color: var(--green); }
+.wc-time.moderate { color: var(--amber); }
+.wc-time.avoid    { color: var(--red); }
+
+.wc-desc { font-family: var(--mono); font-size: 10px; color: var(--text3); line-height: 1.65; }
+
+/* Tips */
+.tips-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+@media (min-width: 600px) { .tips-grid { grid-template-columns: 1fr 1fr; } }
+
+.tip-card {
+  background: var(--surface); border: 0.5px solid var(--border);
+  border-radius: 10px; padding: 16px;
+}
+.tip-tag {
+  font-family: var(--mono); font-size: 9px; font-weight: 500;
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--blue); margin-bottom: 6px;
+}
+.tip-head {
+  font-size: 15px; font-weight: 600; letter-spacing: 0.04em;
+  text-transform: uppercase; color: var(--text); margin-bottom: 7px; line-height: 1.2;
+}
+.tip-body { font-family: var(--mono); font-size: 11px; color: var(--text3); line-height: 1.75; }
+
+/* Footer */
+footer {
+  font-family: var(--mono); font-size: 10px; color: var(--text3);
+  text-align: center; padding-top: 32px;
+  border-top: 0.5px solid var(--border); line-height: 1.9;
+}
+footer a { color: var(--text2); text-decoration: none; }
+footer a:hover { color: var(--text); }
+
+/* Fade-in */
+.fade-in { opacity:0; transform:translateY(10px); animation:fadeIn .45s ease forwards; }
+.fade-in:nth-child(1){animation-delay:.04s}
+.fade-in:nth-child(2){animation-delay:.10s}
+.fade-in:nth-child(3){animation-delay:.16s}
+.fade-in:nth-child(4){animation-delay:.22s}
+.fade-in:nth-child(5){animation-delay:.28s}
+.fade-in:nth-child(6){animation-delay:.34s}
+.fade-in:nth-child(7){animation-delay:.40s}
+@keyframes fadeIn { to { opacity:1; transform:translateY(0); } }
+</style>
+</head>
+<body>
+<div class="scanlines"></div>
+<div class="page">
+
+  <header class="fade-in">
+    <div class="brand">
+      <div class="brand-dot" id="status-dot"></div>
+      <div class="brand-text">
+        <div class="brand-title">Claude Load Monitor</div>
+        <div class="brand-sub">Unofficial · US usage patterns</div>
+      </div>
+    </div>
+    <div class="clock-block">
+      <div id="live-clock">--:--:--</div>
+      <div id="live-tz">Detecting…</div>
+    </div>
+  </header>
+
+  <div class="hero fade-in">
+    <div class="hero-left">
+      <h1 id="hero-headline">Is now a<br>good time?</h1>
+      <p id="hero-sub">Detecting your timezone…</p>
+    </div>
+    <div id="status-pill-wrap"></div>
+  </div>
+
+  <div class="metrics fade-in" id="metrics">
+    <div class="metric"><div class="metric-label">Current Load</div><div class="metric-value">—</div><div class="metric-note">Loading</div></div>
+    <div class="metric"><div class="metric-label">Low-load hours</div><div class="metric-value">—</div><div class="metric-note">Loading</div></div>
+    <div class="metric"><div class="metric-label">Peak hours</div><div class="metric-value">—</div><div class="metric-note">Loading</div></div>
+    <div class="metric"><div class="metric-label">US ET now</div><div class="metric-value">—</div><div class="metric-note">Loading</div></div>
+  </div>
+
+  <section class="fade-in">
+    <div class="section-head">24-hour load forecast — your local time</div>
+    <div class="chart-container">
+      <div class="chart-legend">
+        <span class="legend-item"><span class="legend-swatch" style="background:#3ecf6a"></span>Low</span>
+        <span class="legend-item"><span class="legend-swatch" style="background:#f5a623"></span>Moderate</span>
+        <span class="legend-item"><span class="legend-swatch" style="background:#ff4f4f"></span>Peak</span>
+        <span class="legend-item"><span class="legend-swatch" style="background:#4285f4"></span>Now</span>
+      </div>
+      <div id="chart-wrap">
+        <canvas id="loadChart" role="img" aria-label="24-hour estimated Claude server load by local hour"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <section class="fade-in">
+    <div class="section-head">Optimal windows today</div>
+    <div class="windows" id="windows"></div>
+  </section>
+
+  <section class="fade-in">
+    <div class="section-head">Recommendations</div>
+    <div class="tips-grid">
+      <div class="tip-card">
+        <div class="tip-tag">Timing</div>
+        <div class="tip-head" id="tip-timing-head">Calculating your window…</div>
+        <div class="tip-body" id="tip-timing-body"></div>
+      </div>
+      <div class="tip-card">
+        <div class="tip-tag">Sessions</div>
+        <div class="tip-head">Start fresh conversations</div>
+        <div class="tip-body">Long threads consume more context tokens per request — burning limits faster. Reset the thread when switching topics.</div>
+      </div>
+      <div class="tip-card">
+        <div class="tip-tag">Prompting</div>
+        <div class="tip-head">Front-load your context</div>
+        <div class="tip-body">Give Claude everything upfront — files, constraints, format. Fewer exchanges means slower limit burn.</div>
+      </div>
+      <div class="tip-card">
+        <div class="tip-tag">Heavy work</div>
+        <div class="tip-head">Batch into one session</div>
+        <div class="tip-body">Group code reviews, long docs, and analysis into one off-peak session rather than spreading across the day.</div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="fade-in">
+    <p>Load estimates are based on publicly known US usage patterns — not live Anthropic server data.</p>
+    <p>Claude is a product of <a href="https://anthropic.com" target="_blank">Anthropic</a> &nbsp;·&nbsp; This tool is unofficial and unaffiliated.</p>
+  </footer>
+
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+const loadUTC=[80,75,65,50,35,22,15,10,10,10,12,20,35,60,78,88,92,90,88,87,87,86,85,82];
+const pad=n=>String(n).padStart(2,'0');
+
+function getLevel(v){ return v<40?'low':v<68?'moderate':'peak'; }
+
+const meta={
+  low:     {label:'Low load', color:'#3ecf6a',pill:'status-low',     h1:'Yes — great time'},
+  moderate:{label:'Moderate', color:'#f5a623',pill:'status-moderate', h1:"It's okay right now"},
+  peak:    {label:'Peak load',color:'#ff4f4f',pill:'status-peak',     h1:'High traffic now'},
+};
+
+function localLoads(){
+  const off=-(new Date().getTimezoneOffset())/60;
+  return Array.from({length:24},(_,h)=>loadUTC[((h-Math.round(off))%24+24)%24]);
+}
+
+function tzLabel(){
+  try{
+    const tz=Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const off=-(new Date().getTimezoneOffset());
+    const sign=off>=0?'+':'-';
+    const h=Math.floor(Math.abs(off)/60), m=Math.abs(off)%60;
+    return `${tz} · UTC${sign}${h}${m?':'+pad(m):''}`;
+  }catch{return 'Local time';}
+}
+
+function cityLabel(){
+  try{ return Intl.DateTimeFormat().resolvedOptions().timeZone.split('/').pop().replace(/_/g,' '); }
+  catch{ return 'your timezone'; }
+}
+
+function etNow(localH){
+  const off=-(new Date().getTimezoneOffset())/60;
+  const et=(((localH-Math.round(off))%24+24)%24-4+24)%24;
+  return `${et%12||12}${et<12?'AM':'PM'}`;
+}
+
+function longestRange(hrs){
+  if(!hrs.length) return 'None today';
+  const s=[...hrs].sort((a,b)=>a-b);
+  let ranges=[],st=s[0],pr=s[0];
+  for(let i=1;i<=s.length;i++){
+    if(i===s.length||s[i]!==pr+1){ranges.push([st,pr]);st=s[i];pr=s[i];}else pr=s[i];
+  }
+  const[a,b]=ranges.sort((x,y)=>(y[1]-y[0])-(x[1]-x[0]))[0];
+  return `${pad(a)}:00 – ${pad((b+1)%24)}:00`;
+}
+
+let chartInst=null;
+
+function init(){
+  const loads=localLoads();
+  const now=new Date(), curH=now.getHours();
+  const curLoad=loads[curH], level=getLevel(curLoad), m=meta[level];
+
+  const dot=document.getElementById('status-dot');
+  dot.style.background=m.color; dot.style.boxShadow=`0 0 10px ${m.color}`;
+
+  document.getElementById('hero-headline').textContent=m.h1;
+  document.getElementById('hero-sub').textContent={
+    low:`Load is ~${curLoad}% — prime window in ${cityLabel()}.`,
+    moderate:`Load ~${curLoad}% — usable, but peak hours overlap your timezone.`,
+    peak:`Load ~${curLoad}%. US servers busy. Check the chart for your next low window.`,
+  }[level];
+
+  document.getElementById('status-pill-wrap').innerHTML=
+    `<div class="status-pill ${m.pill}"><span class="dot" style="background:${m.color}"></span>${m.label} · ${curLoad}%</div>`;
+
+  const lowCt=loads.filter(v=>getLevel(v)==='low').length;
+  const pkCt =loads.filter(v=>getLevel(v)==='peak').length;
+  document.getElementById('metrics').innerHTML=`
+    <div class="metric">
+      <div class="metric-label">Current Load</div>
+      <div class="metric-value" style="color:${m.color}">${curLoad}%</div>
+      <div class="metric-note">${m.label}</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Low-load hours</div>
+      <div class="metric-value" style="color:#3ecf6a">${lowCt}h</div>
+      <div class="metric-note">Below 40%</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Peak hours</div>
+      <div class="metric-value" style="color:#ff4f4f">${pkCt}h</div>
+      <div class="metric-note">Above 68%</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">US ET now</div>
+      <div class="metric-value" style="color:var(--text2);font-size:clamp(18px,4vw,26px)">${etNow(curH)}</div>
+      <div class="metric-note">Eastern Time</div>
+    </div>`;
+
+  const labels=loads.map((_,i)=>i===curH?`${pad(i)}◆`:pad(i));
+  const colors=loads.map((v,i)=>i===curH?'rgba(66,133,244,0.9)':v<40?'#3ecf6a':v<68?'#f5a623':'#ff4f4f');
+
+  if(chartInst) chartInst.destroy();
+  chartInst=new Chart(document.getElementById('loadChart').getContext('2d'),{
+    type:'bar',
+    data:{labels,datasets:[{data:loads,backgroundColor:colors,borderWidth:0,borderRadius:3}]},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{
+        legend:{display:false},
+        tooltip:{
+          backgroundColor:'#181c22',borderColor:'rgba(255,255,255,0.1)',borderWidth:1,
+          titleColor:'#8892a4',bodyColor:'#e8eaf0',padding:10,
+          titleFont:{family:"'IBM Plex Mono',monospace",size:11},
+          bodyFont:{family:"'IBM Plex Mono',monospace",size:11},
+          callbacks:{
+            title:c=>`${pad(c[0].dataIndex)}:00 local`,
+            label:c=>{const v=c.parsed.y;return ` ${v}% — ${{low:'Low',moderate:'Moderate',peak:'Peak'}[getLevel(v)]}`;}
+          }
+        }
+      },
+      scales:{
+        x:{
+          ticks:{font:{family:"'IBM Plex Mono',monospace",size:9},color:'#4a5568',
+            maxRotation:0,autoSkip:true,maxTicksLimit:window.innerWidth<480?8:13},
+          grid:{display:false},border:{color:'rgba(255,255,255,0.04)'}
+        },
+        y:{
+          min:0,max:100,
+          ticks:{stepSize:25,callback:v=>`${v}%`,font:{family:"'IBM Plex Mono',monospace",size:9},color:'#4a5568'},
+          grid:{color:'rgba(255,255,255,0.04)'},border:{display:false}
+        }
+      }
+    }
+  });
+
+  const lowH =loads.map((v,i)=>v<40?i:null).filter(h=>h!==null);
+  const modH =loads.map((v,i)=>getLevel(v)==='moderate'?i:null).filter(h=>h!==null);
+  const peakH=loads.map((v,i)=>getLevel(v)==='peak'?i:null).filter(h=>h!==null);
+
+  document.getElementById('windows').innerHTML=[
+    {cls:'best',    badge:'Best window',time:longestRange(lowH), desc:'Servers nearly idle — fastest responses, full capacity.'},
+    {cls:'moderate',badge:'Moderate',   time:longestRange(modH), desc:'Decent experience, some slowdowns possible.'},
+    {cls:'avoid',   badge:'Avoid',      time:longestRange(peakH),desc:'US peak — limits deplete fastest in this window.'},
+  ].map(w=>`
+    <div class="window-card ${w.cls}">
+      <div class="wc-badge ${w.cls}">${w.badge}</div>
+      <div class="wc-time ${w.cls}">${w.time}</div>
+      <div class="wc-desc">${w.desc}</div>
+    </div>`).join('');
+
+  if(lowH.length){
+    const a=lowH[0],b=lowH[lowH.length-1];
+    document.getElementById('tip-timing-head').textContent=`${pad(a)}:00–${pad(b+1)}:00 is your power window`;
+    document.getElementById('tip-timing-body').textContent=`That's when the US is asleep and Claude's servers are nearly idle. Front-load your heavy tasks here.`;
+  }else{
+    document.getElementById('tip-timing-head').textContent='Off-peak hours limited today';
+    document.getElementById('tip-timing-body').textContent='Your timezone overlaps heavily with US hours. Very early morning or late night will serve you best.';
+  }
+}
+
+function tick(){
+  const n=new Date();
+  document.getElementById('live-clock').textContent=`${pad(n.getHours())}:${pad(n.getMinutes())}:${pad(n.getSeconds())}`;
+}
+
+document.getElementById('live-tz').textContent=tzLabel();
+init(); tick();
+setInterval(tick,1000);
+setInterval(init,5*60*1000);
+</script>
+</body>
+</html>
